@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Calculadora de Espacios — Caja Cuadrada 2D</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0f1117;
+      --surface: #1a1d27;
+      --surface2: #22253a;
+      --accent: #6c63ff;
+      --accent2: #a78bfa;
+      --success: #34d399;
+      --warn: #fbbf24;
+      --error: #f87171;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --border: #2d3250;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 40px 16px 60px;
+    }
+
+    /* ── Header ── */
+    header { text-align: center; margin-bottom: 40px; }
+    header .icon {
+      font-size: 3rem; line-height: 1; margin-bottom: 12px;
+      filter: drop-shadow(0 0 18px var(--accent));
+    }
+    header h1 {
+      font-size: clamp(1.4rem, 4vw, 2rem); font-weight: 700;
+      background: linear-gradient(135deg, var(--accent2), var(--accent));
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+    }
+    header p { color: var(--muted); margin-top: 8px; font-size: 0.92rem; max-width: 520px; }
+
+    /* ── Card ── */
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 20px; padding: 32px; width: 100%; max-width: 560px;
+      box-shadow: 0 8px 40px rgba(0,0,0,0.4);
+    }
+
+    /* ── Section title ── */
+    .section-title {
+      font-size: 0.72rem; font-weight: 700; letter-spacing: 0.1em;
+      text-transform: uppercase; color: var(--accent2); margin-bottom: 16px;
+      display: flex; align-items: center; gap: 8px;
+    }
+    .section-title::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+
+    /* ── Fields ── */
+    .fields { display: flex; flex-direction: column; gap: 18px; }
+    .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+
+    .field label {
+      display: block; font-size: 0.78rem; font-weight: 600;
+      letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin-bottom: 7px;
+    }
+
+    .input-wrap { position: relative; }
+    .input-wrap input {
+      width: 100%; background: var(--surface2); border: 1.5px solid var(--border);
+      border-radius: 12px; padding: 13px 50px 13px 15px; font-size: 1rem;
+      color: var(--text); outline: none; transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    .input-wrap input:focus {
+      border-color: var(--accent); box-shadow: 0 0 0 3px rgba(108,99,255,0.18);
+    }
+    .input-wrap .unit {
+      position: absolute; right: 14px; top: 50%; transform: translateY(-50%);
+      color: var(--muted); font-size: 0.8rem; pointer-events: none;
+    }
+
+    /* ── Button ── */
+    button.calc-btn {
+      margin-top: 6px; width: 100%; padding: 15px; border: none; border-radius: 12px;
+      background: linear-gradient(135deg, var(--accent), #8b5cf6);
+      color: #fff; font-size: 1rem; font-weight: 700; cursor: pointer;
+      letter-spacing: 0.04em; transition: opacity 0.2s, transform 0.15s, box-shadow 0.2s;
+      box-shadow: 0 4px 20px rgba(108,99,255,0.35);
+    }
+    button.calc-btn:hover { opacity: 0.92; transform: translateY(-1px); }
+    button.calc-btn:active { transform: translateY(0); }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(10px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ── Results grid ── */
+    .results-grid {
+      display: none; margin-top: 24px; gap: 12px;
+      grid-template-columns: 1fr 1fr; animation: fadeUp 0.3s ease;
+    }
+    .results-grid.visible { display: grid; }
+
+    .result-pill {
+      background: var(--surface2); border: 1.5px solid var(--border);
+      border-radius: 14px; padding: 16px 18px;
+    }
+    .result-pill.ok   { border-color: var(--success); }
+    .result-pill.err  { border-color: var(--error); }
+    .result-pill.warn { border-color: var(--warn); }
+    .result-pill.span2 { grid-column: span 2; }
+
+    .pill-label {
+      font-size: 0.7rem; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.08em; margin-bottom: 4px;
+    }
+    .result-pill.ok   .pill-label { color: var(--success); }
+    .result-pill.err  .pill-label { color: var(--error); }
+    .result-pill.warn .pill-label { color: var(--warn); }
+
+    .pill-value { font-size: 1.7rem; font-weight: 800; line-height: 1; }
+    .result-pill.ok   .pill-value { color: var(--success); }
+    .result-pill.err  .pill-value { color: var(--error); }
+    .result-pill.warn .pill-value { color: var(--warn); }
+    .pill-sub { font-size: 0.78rem; color: var(--muted); margin-top: 4px; line-height: 1.4; }
+
+    /* ── Error box ── */
+    .error-box {
+      display: none; margin-top: 22px; background: rgba(248,113,113,0.08);
+      border: 1.5px solid var(--error); border-radius: 14px; padding: 18px 20px;
+      color: var(--error); font-size: 0.9rem; line-height: 1.5; animation: fadeUp 0.3s ease;
+    }
+    .error-box.visible { display: block; }
+
+    /* ── Canvas ── */
+    .viz-section { display: none; margin-top: 26px; animation: fadeUp 0.35s ease; }
+    .viz-section.visible { display: block; }
+    .viz-title {
+      font-size: 0.72rem; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.08em; color: var(--muted); margin-bottom: 10px;
+    }
+    canvas#viz {
+      width: 100%; border-radius: 14px; background: var(--surface2);
+      border: 1px solid var(--border); display: block;
+    }
+    .legend { display: flex; gap: 18px; flex-wrap: wrap; margin-top: 10px; }
+    .legend-item { display: flex; align-items: center; gap: 6px; font-size: 0.75rem; color: var(--muted); }
+    .legend-dot { width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0; }
+
+    /* ── Formula ── */
+    .formula {
+      margin-top: 26px; padding: 16px 20px; background: var(--surface2);
+      border-radius: 12px; border: 1px solid var(--border);
+      font-size: 0.82rem; color: var(--muted); line-height: 1.8;
+    }
+    .formula strong { color: var(--text); }
+    .formula code {
+      background: #161923; padding: 2px 7px; border-radius: 6px;
+      color: var(--accent2); font-size: 0.85em;
+    }
+
+    footer { margin-top: 44px; color: #475569; font-size: 0.78rem; text-align: center; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="icon">📦</div>
+  <h1>Calculadora de Espacios — Caja Cuadrada</h1>
+  <p>Distribuye botellas en cuadrícula dentro de una caja cuadrada y calcula la separación uniforme horizontal y vertical respecto a las paredes y entre botellas.</p>
+</header>
+
+<div class="card">
+  <div class="fields">
+
+    <div class="section-title">Medidas de la caja y botellas</div>
+
+    <div class="field">
+      <label>📏 Lado de la caja (cuadrada)</label>
+      <div class="input-wrap">
+        <input type="number" id="lado" placeholder="Ej: 60" min="0.01" step="any" />
+        <span class="unit">cm</span>
+      </div>
+    </div>
+
+    <div class="field">
+      <label>⭕ Diámetro de cada botella</label>
+      <div class="input-wrap">
+        <input type="number" id="diametro" placeholder="Ej: 8" min="0.01" step="any" />
+        <span class="unit">cm</span>
+      </div>
+    </div>
+
+    <div class="section-title" style="margin-top:4px">Disposición en cuadrícula</div>
+
+    <div class="row-2">
+      <div class="field">
+        <label>↔ Columnas (izq–der)</label>
+        <div class="input-wrap">
+          <input type="number" id="cols" placeholder="Ej: 5" min="1" step="1" />
+          <span class="unit">uds</span>
+        </div>
+      </div>
+      <div class="field">
+        <label>↕ Filas (arr–abaj)</label>
+        <div class="input-wrap">
+          <input type="number" id="rows" placeholder="Ej: 4" min="1" step="1" />
+          <span class="unit">uds</span>
+        </div>
+      </div>
+    </div>
+
+    <button class="calc-btn" onclick="calcular()">Calcular distribución 2D</button>
+
+    <div class="error-box" id="error-box"></div>
+    <div class="results-grid" id="results-grid"></div>
+
+    <div class="viz-section" id="viz-section">
+      <div class="viz-title">Vista superior — cuadrícula de botellas</div>
+      <canvas id="viz"></canvas>
+      <div class="legend">
+        <div class="legend-item">
+          <div class="legend-dot" style="background:#a78bfa"></div> Botella
+        </div>
+        <div class="legend-item">
+          <div class="legend-dot" style="background:rgba(52,211,153,0.4);border:1px solid #34d399"></div> Espacio horizontal (d<sub>h</sub>)
+        </div>
+        <div class="legend-item">
+          <div class="legend-dot" style="background:rgba(251,191,36,0.35);border:1px solid #fbbf24"></div> Espacio vertical (d<sub>v</sub>)
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <div class="formula" style="margin-top:26px">
+    <strong>Fórmulas aplicadas:</strong><br>
+    <strong style="color:#34d399">Horizontal</strong>
+      → libre<sub>h</sub> = <code>lado − cols × ⌀</code>
+      → huecos<sub>h</sub> = <code>cols + 1</code>
+      → <strong>d<sub>h</sub></strong> = <code>libre<sub>h</sub> ÷ huecos<sub>h</sub></code><br>
+    <strong style="color:#fbbf24">Vertical &nbsp;&nbsp;</strong>
+      → libre<sub>v</sub> = <code>lado − filas × ⌀</code>
+      → huecos<sub>v</sub> = <code>filas + 1</code>
+      → <strong>d<sub>v</sub></strong> = <code>libre<sub>v</sub> ÷ huecos<sub>v</sub></code><br>
+    Total botellas = <code>cols × filas</code>
+  </div>
+</div>
+
+<footer>Programa original en C++ · Versión web 2D — caja cuadrada</footer>
+
+<script>
+/* ─── Lógica ─── */
+function calcular2D(lado, diam, cols, rows) {
+  const errores = [];
+  if (cols * diam >= lado)
+    errores.push(`${cols} columna${cols>1?'s':''} × ${diam} cm = ${(cols*diam).toFixed(2)} cm ≥ lado ${lado} cm — no caben en anchura.`);
+  if (rows * diam >= lado)
+    errores.push(`${rows} fila${rows>1?'s':''} × ${diam} cm = ${(rows*diam).toFixed(2)} cm ≥ lado ${lado} cm — no caben en altura.`);
+  if (errores.length) return { ok: false, errores };
+
+  const libreH = lado - cols * diam;
+  const libreV = lado - rows * diam;
+  const dh = libreH / (cols + 1);
+  const dv = libreV / (rows + 1);
+  return { ok: true, dh, dv, libreH, libreV, total: cols * rows };
+}
+
+function calcular() {
+  const lado = parseFloat(document.getElementById('lado').value);
+  const diam = parseFloat(document.getElementById('diametro').value);
+  const cols = parseInt(document.getElementById('cols').value, 10);
+  const rows = parseInt(document.getElementById('rows').value, 10);
+
+  const errBox = document.getElementById('error-box');
+  const grid   = document.getElementById('results-grid');
+  const vizSec = document.getElementById('viz-section');
+
+  errBox.className = 'error-box';
+  grid.className   = 'results-grid';
+  vizSec.className = 'viz-section';
+
+  if (!lado || lado <= 0 || !diam || diam <= 0 || !cols || cols < 1 || !rows || rows < 1) {
+    errBox.className = 'error-box visible';
+    errBox.innerHTML = '⚠ Introduce valores válidos y positivos en todos los campos.';
+    return;
+  }
+
+  const res = calcular2D(lado, diam, cols, rows);
+
+  if (!res.ok) {
+    errBox.className = 'error-box visible';
+    errBox.innerHTML = '<strong>✖ Sin resultado:</strong><br>' + res.errores.join('<br>');
+    return;
+  }
+
+  const same = Math.abs(res.dh - res.dv) < 1e-9;
+  grid.innerHTML = `
+    <div class="result-pill ok">
+      <div class="pill-label">↔ Separación horizontal (d<sub>h</sub>)</div>
+      <div class="pill-value">${res.dh.toFixed(4)} cm</div>
+      <div class="pill-sub">Entre botella–botella y botella–pared izq/der<br>Huecos: ${cols+1} · Libre: ${res.libreH.toFixed(4)} cm</div>
+    </div>
+    <div class="result-pill ${same ? 'ok' : 'warn'}">
+      <div class="pill-label">↕ Separación vertical (d<sub>v</sub>)</div>
+      <div class="pill-value">${res.dv.toFixed(4)} cm</div>
+      <div class="pill-sub">Entre botella–botella y botella–pared arr/abaj<br>Huecos: ${rows+1} · Libre: ${res.libreV.toFixed(4)} cm</div>
+    </div>
+    <div class="result-pill ${same ? 'ok' : 'warn'} span2">
+      <div class="pill-label">${same ? '✔ Separación uniforme en 2D' : 'ℹ Resumen de la distribución'}</div>
+      <div class="pill-value" style="font-size:1.25rem">${same
+        ? `${res.dh.toFixed(4)} cm — igual en todas las direcciones`
+        : `d<sub style="font-size:.6em">h</sub> = ${res.dh.toFixed(4)} cm &nbsp;·&nbsp; d<sub style="font-size:.6em">v</sub> = ${res.dv.toFixed(4)} cm`
+      }</div>
+      <div class="pill-sub">${cols} columnas × ${rows} filas = <strong>${res.total} botellas</strong> en caja de ${lado}×${lado} cm</div>
+    </div>`;
+  grid.className = 'results-grid visible';
+  vizSec.className = 'viz-section visible';
+  drawViz(lado, diam, cols, rows, res.dh, res.dv);
+}
+
+/* ─── Visualización 2D ─── */
+function drawViz(lado, diam, cols, rows, dh, dv) {
+  const canvas = document.getElementById('viz');
+  const dpr = window.devicePixelRatio || 1;
+  const W   = canvas.offsetWidth;
+  const PAD = 30;
+  const drawS = W - PAD * 2;
+  const scale = drawS / lado;
+  const H = W;  // canvas cuadrado
+
+  canvas.width  = W * dpr;
+  canvas.height = H * dpr;
+  canvas.style.height = H + 'px';
+  const ctx = canvas.getContext('2d');
+  ctx.scale(dpr, dpr);
+
+  ctx.fillStyle = '#161923';
+  ctx.fillRect(0, 0, W, H);
+
+  const px = cm => PAD + cm * scale;
+  const r  = (diam / 2) * scale;
+
+  /* Franjas horizontales (verde) */
+  ctx.fillStyle = 'rgba(52,211,153,0.07)';
+  let cx = 0;
+  for (let c = 0; c <= cols; c++) {
+    ctx.fillRect(px(cx), PAD, dh * scale, drawS);
+    cx += dh + (c < cols ? diam : 0);
+  }
+
+  /* Franjas verticales (amarillo) */
+  ctx.fillStyle = 'rgba(251,191,36,0.07)';
+  let ry = 0;
+  for (let rr = 0; rr <= rows; rr++) {
+    ctx.fillRect(PAD, px(ry), drawS, dv * scale);
+    ry += dv + (rr < rows ? diam : 0);
+  }
+
+  /* Botellas */
+  for (let rr = 0; rr < rows; rr++) {
+    for (let c = 0; c < cols; c++) {
+      const bcx = dh + c * (diam + dh) + diam / 2;
+      const bcy = dv + rr * (diam + dv) + diam / 2;
+      const bpx = px(bcx), bpy = px(bcy);
+
+      ctx.shadowColor = 'rgba(167,139,250,0.45)';
+      ctx.shadowBlur  = 12;
+      ctx.fillStyle   = '#a78bfa';
+      ctx.beginPath(); ctx.arc(bpx, bpy, r, 0, Math.PI * 2); ctx.fill();
+
+      ctx.shadowBlur  = 0;
+      ctx.fillStyle   = 'rgba(255,255,255,0.2)';
+      ctx.beginPath(); ctx.arc(bpx - r * 0.28, bpy - r * 0.28, r * 0.36, 0, Math.PI * 2); ctx.fill();
+
+      if (r > 9) {
+        ctx.fillStyle = 'rgba(15,17,23,0.72)';
+        ctx.font = `bold ${Math.max(8, Math.min(r * 0.55, 13))}px Segoe UI`;
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(rr * cols + c + 1, bpx, bpy);
+      }
+    }
+  }
+  ctx.shadowBlur = 0;
+
+  /* Borde caja */
+  ctx.strokeStyle = '#6c63ff'; ctx.lineWidth = 3;
+  ctx.strokeRect(PAD, PAD, drawS, drawS);
+
+  /* Cota d_h (primer hueco horizontal) */
+  if (dh * scale > 32) {
+    const ay = PAD + drawS + 15;
+    drawCotaH(ctx, PAD, PAD + dh * scale, ay, `d_h = ${dh.toFixed(2)} cm`, '#34d399');
+  }
+
+  /* Cota d_v (primer hueco vertical) */
+  if (dv * scale > 32) {
+    const ax = PAD + drawS + 15;
+    drawCotaV(ctx, PAD, PAD + dv * scale, ax, `d_v = ${dv.toFixed(2)} cm`, '#fbbf24');
+  }
+
+  /* Etiqueta lado */
+  ctx.fillStyle = '#475569'; ctx.font = '10px Segoe UI';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+  ctx.fillText(`${lado} cm × ${lado} cm`, PAD + drawS / 2, PAD + drawS + (dh * scale > 32 ? 30 : 6));
+}
+
+function drawCotaH(ctx, x1, x2, y, label, color) {
+  ctx.strokeStyle = color; ctx.lineWidth = 1.5; ctx.fillStyle = color;
+  ctx.beginPath(); ctx.moveTo(x1, y); ctx.lineTo(x2, y); ctx.stroke();
+  arrowTipH(ctx, x1, y, -1); arrowTipH(ctx, x2, y, 1);
+  ctx.font = 'bold 9px Segoe UI'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+  ctx.fillText(label, (x1 + x2) / 2, y - 3);
+}
+function arrowTipH(ctx, x, y, dir) {
+  const s = 5;
+  ctx.beginPath();
+  ctx.moveTo(x, y); ctx.lineTo(x - dir * s, y - s);
+  ctx.moveTo(x, y); ctx.lineTo(x - dir * s, y + s);
+  ctx.stroke();
+}
+function drawCotaV(ctx, y1, y2, x, label, color) {
+  ctx.strokeStyle = color; ctx.lineWidth = 1.5; ctx.fillStyle = color;
+  ctx.beginPath(); ctx.moveTo(x, y1); ctx.lineTo(x, y2); ctx.stroke();
+  arrowTipV(ctx, x, y1, -1); arrowTipV(ctx, x, y2, 1);
+  ctx.save();
+  ctx.translate(x + 16, (y1 + y2) / 2); ctx.rotate(-Math.PI / 2);
+  ctx.font = 'bold 9px Segoe UI'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+  ctx.fillText(label, 0, 0);
+  ctx.restore();
+}
+function arrowTipV(ctx, x, y, dir) {
+  const s = 5;
+  ctx.beginPath();
+  ctx.moveTo(x, y); ctx.lineTo(x - s, y - dir * s);
+  ctx.moveTo(x, y); ctx.lineTo(x + s, y - dir * s);
+  ctx.stroke();
+}
+
+window.addEventListener('resize', () => {
+  if (!document.getElementById('viz-section').classList.contains('visible')) return;
+  const lado = parseFloat(document.getElementById('lado').value);
+  const diam = parseFloat(document.getElementById('diametro').value);
+  const cols = parseInt(document.getElementById('cols').value, 10);
+  const rows = parseInt(document.getElementById('rows').value, 10);
+  const res  = calcular2D(lado, diam, cols, rows);
+  if (res.ok) drawViz(lado, diam, cols, rows, res.dh, res.dv);
+});
+
+document.addEventListener('keydown', e => { if (e.key === 'Enter') calcular(); });
+</script>
+</body>
+</html>
